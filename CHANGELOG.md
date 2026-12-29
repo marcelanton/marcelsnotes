@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The note's recording is copied to the microSD card next to its text
+  (`<date>-<id>.wav` beside `<date>-<id>.md`), a chunk at a time so the board
+  stays responsive; a deleted note's recording moves to `/sd/Notes/deleted` too.
+
 ### Changed
 - Idle at 80 MHz (240 MHz only for the display refresh and TLS); Wi-Fi modem sleep
   enabled; the lock screen redraws for a climate change only past 0.5 °C or 2 %; the
