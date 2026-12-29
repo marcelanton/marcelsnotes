@@ -19,6 +19,7 @@
 #include "ota.h"
 #include "rtc.h"
 #include "screen.h"
+#include "sdnotes.h"
 #include "stt.h"
 #include "touch.h"
 #include "ui.h"
@@ -217,6 +218,8 @@ static void serialCommand(char *line) {
     for (auto &n : cfg::wifiNetworks()) { int rssi = 0; for (auto &x : seen) if (x.ssid == n.ssid) rssi = x.rssi; Serial.printf("wifi: %s %s\n", n.ssid.c_str(), rssi ? (String("in range, ") + rssi + " dBm").c_str() : "not in range"); }
   }
   else if (!strcmp(line, "sensors")) readSensors();
+  else if (!strcmp(line, "sdls")) sdNotesList();
+  else if (!strncmp(line, "sdread ", 7)) sdNotesRead(line + 7);
   else if (!strcmp(line, "fs")) { Serial.printf("fs: %u used of %u\n", (unsigned)LittleFS.usedBytes(), (unsigned)LittleFS.totalBytes()); File d = LittleFS.open("/queue"); File f; while ((f = d.openNextFile())) Serial.printf("  %s %u\n", f.name(), (unsigned)f.size()); }
   else Serial.printf("? %s\n", line);
 }
@@ -343,6 +346,7 @@ void loop() {
   sttTick();
   webTick();
   exportTick();
+  sdNotesTick();
   updateTick();
   if (updPendingVerify() && (netUp() || millis() > 60000)) updMarkGood(netUp() ? "online" : "60 s up");
 

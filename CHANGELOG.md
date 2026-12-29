@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The battery reading and the note count on the lock screen are larger (18 pt).
 - A small month calendar on the lock screen, under the date: the current month,
   Monday first, with today inverted.
+- Notes are mirrored to the microSD card (`card.cpp`, `sdnotes.cpp`): one
+  Markdown file per note in `/sd/Notes` (`<date>-<id>.md`), rewritten when the
+  note changes; a note that is deleted is moved to `/sd/Notes/deleted` (a
+  backup). Serial commands `sdls` (list) and `sdread <name>` (read one).
 
 ## [0.1.0] - 2026-12-29
 
