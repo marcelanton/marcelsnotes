@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to Marcel's Notes are documented here.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-29
+
+### Added
+- Forked from [BrainOS](https://github.com/carcaralivre/brainos) (MIT) by Carcará Livre,
+  which is itself built on [Sticky OS](https://github.com/Sticky-OS/sticky-os) (MIT).
+- Rebranded to **Marcel's Notes**: product name, `marcel.local` hostname, build/release
+  artifacts (`marcelsnotes.bin`, `marcelsnotes-full.bin`) and the sketch folder
+  (`firmware/marcelsnotes/`).
+- Introduced versioning: `VERSION` file as the single source of truth, the
+  `MARCELSNOTES_VERSION` build variable, and this changelog.
+
+[Unreleased]: https://github.com/marcelanton/marcelsnotes/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/marcelanton/marcelsnotes/releases/tag/v0.1.0

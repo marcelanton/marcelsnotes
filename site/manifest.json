@@ -1,0 +1,8 @@
+{
+  "name": "Marcel's Notes",
+  "version": "VERSION",
+  "new_install_prompt_erase": true,
+  "builds": [
+    { "chipFamily": "ESP32-S3", "parts": [ { "path": "marcelsnotes-full.bin", "offset": 0 } ] }
+  ]
+}

@@ -1,0 +1,77 @@
+name: Release
+
+# Push a tag like v0.1.0: this builds that version and publishes it as a GitHub Release,
+# which the board's Settings -> Update installs from (marcelsnotes.bin). The Install page
+# (pages.yml) then picks up marcelsnotes-full.bin. A tag with a suffix (v0.2.0-rc1) is a pre-release.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Check the tag is a version
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH"; exit 1; }
+      - uses: arduino/setup-arduino-cli@81d310742121c928ea9c8bbd407b4217b432ae02 # v2.0.0
+      - name: Install the ESP32 core and libraries
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.11 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "Adafruit BusIO@1.17.4" "Adafruit GFX Library@1.12.6"
+      - name: Build
+        run: BUILD_DIR="$RUNNER_TEMP/build" MARCELSNOTES_VERSION="$GITHUB_REF_NAME" firmware/build.sh build
+      - name: Make the release files
+        run: |
+          set -euo pipefail
+          B="$RUNNER_TEMP/build"
+          mkdir -p dist
+          cp "$B/marcelsnotes.ino.bin" dist/marcelsnotes.bin
+          (cd dist && sha256sum marcelsnotes.bin > marcelsnotes.bin.sha256)
+          ESPTOOL=$(find ~/.arduino15/packages/esp32/tools/esptool_py -name esptool -type f | head -1)
+          "$ESPTOOL" --chip esp32s3 merge-bin -o dist/marcelsnotes-full.bin \
+            --flash-mode keep --flash-freq keep --flash-size keep \
+            0x0 "$B/marcelsnotes.ino.bootloader.bin" 0x8000 "$B/marcelsnotes.ino.partitions.bin" 0xe000 "$B/boot_app0.bin" 0x10000 "$B/marcelsnotes.ino.bin"
+          (cd dist && sha256sum marcelsnotes-full.bin > marcelsnotes-full.bin.sha256)
+          strings dist/marcelsnotes.bin | grep -q "^$GITHUB_REF_NAME$" || { echo "the version string isn't in the image"; exit 1; }
+          if strings dist/marcelsnotes.bin | grep -Eq 'sk-or-[A-Za-z0-9_-]{20,}'; then echo "the image holds an API key"; exit 1; fi
+          ls -l dist
+      - name: Release notes
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          if [ "$(git cat-file -t "$GITHUB_REF_NAME")" = tag ]; then git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > dist/notes.md; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: dist
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -s dist/notes.md ]; then NOTES=(--notes-file dist/notes.md); else NOTES=(--generate-notes); fi
+          KIND=(); if [[ "$GITHUB_REF_NAME" == *-* ]]; then KIND=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Marcel's Notes $GITHUB_REF_NAME" "${NOTES[@]}" "${KIND[@]}" --verify-tag \
+            dist/marcelsnotes.bin dist/marcelsnotes.bin.sha256 dist/marcelsnotes-full.bin dist/marcelsnotes-full.bin.sha256
