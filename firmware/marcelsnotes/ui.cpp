@@ -270,7 +270,9 @@ static String climateLine() {   // "21.4 °C · 45 %", or empty when the SHT40 d
   snprintf(buf, sizeof(buf), "%s%d.%d °C · %d %%", t < 0 ? "-" : "", a / 10, a % 10, now.humidity);
   return String(buf);
 }
-static String lockDrawn;   // the battery, the climate and the date the lock screen shows, for uiMinute
+static String lockDrawn;   // the battery and the date the lock screen shows, for uiMinute
+static int lockTempC10, lockHumidity;   // the climate it last drew (a redraw waits for a real change)
+static bool lockHadClimate;
 
 struct LockBox { int y, h; String id; };
 static std::vector<LockBox> lockBoxes;   // the pinned notes on the lock screen, for taps
@@ -317,11 +319,13 @@ static void drawLock() {
   textCentre(W / 2, 56, F_S18, batteryLine().c_str());   // the battery, larger, near the top
   String climate = climateLine();
   if (climate.length()) textCentre(W / 2, 88, F_S12, climate.c_str());   // the room's temperature and humidity under it
+  lockHadClimate = climate.length();
+  lockTempC10 = now.tempC10; lockHumidity = now.humidity;
   String date = dateLine();
   int cut = date.indexOf('\n');
   textCentre(W / 2, 160, F_B24, date.substring(0, cut).c_str());   // the day, bold and big
   textCentre(W / 2, 212, F_S18, date.substring(cut + 1).c_str());   // the date under it
-  lockDrawn = batteryLine() + climate + date;
+  lockDrawn = batteryLine() + date;
   int calBottom = drawCalendar(248);   // the month, under the date
   lockBoxes.clear();
   {  // the pinned notes (three at most), newest first, four lines each; a tap on one opens it
@@ -650,7 +654,13 @@ void uiTick() {
   if (wifiMsg != shown) { shown = wifiMsg; shownAt = millis(); }
   if (wifiMsg.length() && millis() - shownAt > 5000) { wifiMsg = shown = ""; if (screen == SCREEN_WIFI) uiRender(false); }
 }
-void uiMinute() { if (screen == SCREEN_LOCK && batteryLine() + climateLine() + dateLine() != lockDrawn) uiRender(false); }
+void uiMinute() {
+  if (screen != SCREEN_LOCK) return;
+  bool stale = batteryLine() + dateLine() != lockDrawn;
+  if (!stale && now.climate != lockHadClimate) stale = true;   // the sensor answered, or stopped answering
+  else if (!stale && now.climate && (abs(now.tempC10 - lockTempC10) >= 5 || abs(now.humidity - lockHumidity) >= 2)) stale = true;   // 0.5 °C or 2 %: a real change
+  if (stale) uiRender(false);
+}
 
 // The open note or the chat grew (a transcription, an answer, Tidy): show the page where it did.
 void uiTextGrew(const String &noteId, int offset) {

@@ -1,4 +1,5 @@
 #include "net.h"
+#include "board.h"
 extern const char *const VERSION;
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
@@ -34,7 +35,8 @@ static void onWifiEvent(WiFiEvent_t e, WiFiEventInfo_t info) {
 void netBegin() {
   WiFi.persistent(false);  // the networks live in the settings, not in the driver's flash
   WiFi.onEvent(onWifiEvent);
-  WiFi.setHostname("brain");
+  WiFi.setHostname("marcel");
+  WiFi.setSleep(true);   // modem sleep between beacons: less power while connected
 }
 
 // The time servers as addresses, so SNTP never does DNS from lwIP's core (upstream's finding).
@@ -85,7 +87,7 @@ static void joined() {
   startClock();
   locate();
   if (!mdnsOn) {
-    mdnsOn = MDNS.begin("brain");
+    mdnsOn = MDNS.begin("marcel");
     if (mdnsOn) MDNS.addService("http", "tcp", 80);
     Serial.printf("mdns: %s\n", mdnsOn ? "marcel.local" : "FAILED");
   }
@@ -261,6 +263,7 @@ static bool sendAll(WiFiClientSecure &tls, const uint8_t *b, size_t len) {
 }
 
 int netPost(const char *host, const char *path, const String &headers, const uint8_t *body, size_t len, String &reply, uint32_t timeoutMs, const String &before, const String &after) {
+  CpuFast fast;   // TLS is CPU-bound: run it at 240 MHz
   reply = "";
   WiFiClientSecure tls;
   netTrust(tls);

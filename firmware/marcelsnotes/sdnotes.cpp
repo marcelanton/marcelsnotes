@@ -4,6 +4,7 @@
 #include <dirent.h>
 #include <stdio.h>
 #include <sys/stat.h>
+#include <utility>
 
 #include "card.h"
 #include "dates.h"
@@ -44,12 +45,53 @@ static bool idIsLive(const String &id) {
   return false;
 }
 
+// What was last written, by note id: a hash of the file's text, so only the notes that
+// really changed are written again (an SD write is slow and wears the card).
+static std::vector<std::pair<String, uint32_t>> writtenHashes;
+
+static uint32_t fnv1a(const String &s) {
+  uint32_t h = 2166136261u;
+  for (size_t i = 0; i < s.length(); i++) { h ^= (uint8_t)s[i]; h *= 16777619u; }
+  return h;
+}
+static bool hashMatches(const String &id, uint32_t h) {
+  for (auto &w : writtenHashes) if (w.first == id) return w.second == h;
+  return false;
+}
+static bool hashKnown(const String &id) {
+  for (auto &w : writtenHashes) if (w.first == id) return true;
+  return false;
+}
+static void setHash(const String &id, uint32_t h) {
+  for (auto &w : writtenHashes) if (w.first == id) { w.second = h; return; }
+  writtenHashes.push_back({id, h});
+}
+
+static bool readFile(const String &path, String &out) {
+  FILE *f = fopen(path.c_str(), "r");
+  if (!f) return false;
+  out = "";
+  char buf[256];
+  size_t n;
+  while ((n = fread(buf, 1, sizeof(buf), f)) > 0) out.concat(buf, n);
+  fclose(f);
+  return true;
+}
+
 static void mirror() {
   ensureDir(NOTES_DIR);
   ensureDir(DELETED_DIR);
   int written = 0;
   for (auto &n : notesAll()) {
-    if (writeFile(String(NOTES_DIR) + "/" + noteFileName(n), noteMarkdown(n))) written++;
+    String path = String(NOTES_DIR) + "/" + noteFileName(n);
+    String body = noteMarkdown(n);
+    uint32_t h = fnv1a(body);
+    if (hashMatches(n.id, h)) continue;   // unchanged since it was written this run
+    if (!hashKnown(n.id)) {   // first look this run: if the card already holds this exact text, keep it (a wake is a restart)
+      String existing;
+      if (readFile(path, existing) && fnv1a(existing) == h) { setHash(n.id, h); continue; }
+    }
+    if (writeFile(path, body)) { setHash(n.id, h); written++; }
   }
   // A file whose note is gone (deleted) moves to Notes/deleted: a backup, not a delete.
   int moved = 0;
@@ -67,6 +109,8 @@ static void mirror() {
     }
     closedir(d);
   }
+  // forget ids that are gone, so the list doesn't grow without end
+  for (size_t i = writtenHashes.size(); i-- > 0;) if (!idIsLive(writtenHashes[i].first)) writtenHashes.erase(writtenHashes.begin() + i);
   Serial.printf("sd: notes mirrored (%d written, %d moved to deleted)\n", written, moved);
 }
 

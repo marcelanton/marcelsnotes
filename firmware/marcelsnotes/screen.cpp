@@ -1,4 +1,5 @@
 #include "screen.h"
+#include "board.h"
 #include <Fonts/FreeSans9pt7b.h>
 #include <Fonts/FreeSans12pt7b.h>
 #include <Fonts/FreeSans18pt7b.h>
@@ -127,6 +128,7 @@ void show(bool full) {
   partials = full ? 0 : ghostPaused ? partials : partials + (idle ? 1 : 5);
   (full ? fullRefreshes : partialRefreshes)++;
   uint32_t t = millis();
+  CpuFast fast;   // the bit reversal and the refresh are CPU-bound: run them at full speed
   rotateCanvas();
   esp_err_t err;
   if (full) {

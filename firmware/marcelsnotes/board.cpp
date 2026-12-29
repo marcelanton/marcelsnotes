@@ -154,6 +154,13 @@ void logHeap(const char *step) {
                 (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
+// The CPU runs at 80 MHz while idle (Wi-Fi's floor) and is raised to 240 MHz only for
+// the CPU-bound stretches (the display refresh's bit reversal, TLS).
+void cpuSet(bool fast) { setCpuFrequencyMhz(fast ? 240 : 80); }
+static int cpuFastDepth;
+void cpuFastOn() { if (cpuFastDepth++ == 0) setCpuFrequencyMhz(240); }
+void cpuFastOff() { if (cpuFastDepth > 0 && --cpuFastDepth == 0) setCpuFrequencyMhz(80); }
+
 void deepSleep(uint32_t wakeAfterS) {
   while (okDown()) delay(20);  // or the held button wakes it at once
   delay(60);

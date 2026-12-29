@@ -29,7 +29,7 @@ static const CfgKey KEYS[] = {
   {"stt.prompt",        "stt_prompt",CFG_STR,   false, CHK_TEXT,  0,   500,   ""},      // style hints and words for the transcription
   {"ask.model",         "ask_model", CFG_STR,   false, CHK_TOKEN, 1,   64,    "openai/gpt-4o-mini"},   // answers a question recorded with Up
   {"ask.prompt",        "ask_prompt",CFG_STR,   false, CHK_TEXT,  0,   500,   "Answer briefly, in the language of the question, in at most three sentences."},
-  {"sleep.min",         "sleep_min3",CFG_INT,   false, CHK_TEXT,  1,   1440,  "3"},     // minutes on battery without a touch or a button before deep sleep (a new NVS key: the old 30 is left behind)
+  {"sleep.min",         "sleep_min3",CFG_INT,   false, CHK_TEXT,  1,   1440,  "1"},     // minutes on battery without a touch or a button before deep sleep (a new NVS key: the old 30 is left behind)
   {"export.archive",    "exp_arch",  CFG_BOOL,  false, CHK_TEXT,  0,   0,     "true"},
   {"web.pass",          "web_pass",  CFG_STR,   true,  CHK_TOKEN, 0,   80,    ""},      // marcel.local's password as salt$sha256, "" until one is made
   {"web.session",       "web_sess",  CFG_STR,   true,  CHK_TOKEN, 0,   64,    ""},      // what a browser that gave the password carries from then on

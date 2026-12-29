@@ -21,6 +21,10 @@ void boardBegin();      // power latch, charger, button pins and interrupts
 void sensorsBegin();    // the I2C bus on GPIO0/1 (after boot: GPIO0 is a strapping pin) and the battery gauge
 void readSensors();     // battery and USB, once a minute
 void logHeap(const char *step);
+void cpuSet(bool fast);   // 240 MHz (fast) or 80 MHz (idle); Wi-Fi needs at least 80
+void cpuFastOn();         // raise to 240 MHz (nested: the last one to finish lowers it)
+void cpuFastOff();
+struct CpuFast { CpuFast() { cpuFastOn(); } ~CpuFast() { cpuFastOff(); } };   // RAII: 240 MHz for the scope
 void deepSleep(uint32_t wakeAfterS = 0);   // the caller draws the sleeping screen first; OK wakes the board (a restart), and so does the timer when set
 
 // Buttons: polled each loop; presses are counted by interrupts so none is lost during a refresh.

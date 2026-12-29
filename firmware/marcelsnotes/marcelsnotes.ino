@@ -149,6 +149,7 @@ static void goToSleep() {
 // `nettest`: a small GET to OpenRouter (key + TLS) on the loop task.
 static void netTest() {
   if (!netUp()) { Serial.println("nettest: no wifi"); return; }
+  CpuFast fast;   // TLS is CPU-bound: run it at 240 MHz
   {
     WiFiClientSecure tls; netTrust(tls); tls.setTimeout(20000);
     HTTPClient http; http.setTimeout(20000); http.setConnectTimeout(NET_CONNECT_MS);
@@ -184,7 +185,7 @@ static void serialCommand(char *line) {
   if (!strcmp(line, "shot")) shot();
   else if (!strcmp(line, "stats")) {
     logHeap("stats");
-    Serial.printf("stats: refreshes full %d partial %d, uptime %lu s, screen %d, notes %d, pending %d\n", refreshCount(true), refreshCount(false), millis() / 1000, screen, notesCount(false), notesPending());
+    Serial.printf("stats: cpu %u MHz, refreshes full %d partial %d, uptime %lu s, screen %d, notes %d, pending %d\n", (unsigned)getCpuFrequencyMhz(), refreshCount(true), refreshCount(false), millis() / 1000, screen, notesCount(false), notesPending());
     Serial.printf("stats: key %s, transcription %s, assistant %s, panel %s, battery %d mV, free RAM %u KB, PSRAM %u KB, spent %s in all\n", sttConfigured() ? "set" : "not set",
                   cfg::str("stt.model").c_str(), cfg::str("ask.model").c_str(), panelName, now.millivolts, (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
                   (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024), costText(costTotal()).c_str());
@@ -318,6 +319,7 @@ void setup() {
   else { screen = SCREEN_LOCK; uiRender(true); }
   lastActivity = millis();
   logHeap("ready");
+  cpuSet(false);   // idle at 80 MHz; the refresh and TLS raise it when they need to
   Serial.println("marcelsnotes: ready");
 }
 
