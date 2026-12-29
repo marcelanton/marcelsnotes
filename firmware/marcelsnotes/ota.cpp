@@ -43,7 +43,7 @@ static String binUrl, shaUrl, shaHex, binTag;
 static size_t binSize;
 // NVS "marcelsnotes_ota": "try" is the version an install restarted into, so the next start can
 // say whether it kept running.
-static const char *const NVS_NS = "marcelsnotes_ota";
+static const char *const NVS_NS = "mnotes_ota";   // NVS namespaces are limited to 15 characters
 
 const char *updVersion() { return UPD_STR(MARCELSNOTES_VERSION); }
 

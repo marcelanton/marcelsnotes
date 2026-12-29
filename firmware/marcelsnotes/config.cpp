@@ -20,7 +20,7 @@ struct CfgKey {
 static const CfgKey KEYS[] = {
   // name               nvs          type       secret check      min  max    default
   {"wifi.networks",     "wifi",      CFG_WIFI,  true,  CHK_TEXT,  0,   0,     ""},
-  {"device.name",       "dev_name",  CFG_STR,   false, CHK_TEXT,  0,   40,    "Brain's Brain"},
+  {"device.name",       "dev_name",  CFG_STR,   false, CHK_TEXT,  0,   40,    "Marcel's Notes"},
   {"device.timezone",   "dev_tz",    CFG_STR,   false, CHK_TZ,    3,   63,    "<-03>3"},
   {"device.tz_manual",  "tz_manual", CFG_BOOL,  false, CHK_TEXT,  0,   0,     "false"},   // a time zone chosen at marcel.local: locate() leaves it
   {"stt.api_key",       "stt_key",   CFG_STR,   true,  CHK_TOKEN, 20,  256,   ""},
