@@ -263,17 +263,26 @@ static String dateLine() {   // "Sunday\nNov 23": the day, then the date
   return String(weekday(tm.tm_wday)) + "\n" + monthShort(tm.tm_mon) + " " + tm.tm_mday;
 }
 static String batteryLine() { return now.battery ? String(now.percent) + "%" : String("--%"); }
-static String lockDrawn;   // the battery and the date the lock screen shows, for uiMinute
+static String climateLine() {   // "21.4 °C · 45 %", or empty when the SHT40 didn't answer
+  if (!now.climate) return "";
+  int t = now.tempC10, a = t < 0 ? -t : t;
+  char buf[32];
+  snprintf(buf, sizeof(buf), "%s%d.%d °C · %d %%", t < 0 ? "-" : "", a / 10, a % 10, now.humidity);
+  return String(buf);
+}
+static String lockDrawn;   // the battery, the climate and the date the lock screen shows, for uiMinute
 
 struct LockBox { int y, h; String id; };
 static std::vector<LockBox> lockBoxes;   // the pinned notes on the lock screen, for taps
 static void drawLock() {
-  textCentre(W / 2, 32 + 17, F_S12, batteryLine().c_str());   // 32 px from the top edge of the text
+  textCentre(W / 2, 56, F_S18, batteryLine().c_str());   // the battery, larger, near the top
+  String climate = climateLine();
+  if (climate.length()) textCentre(W / 2, 88, F_S12, climate.c_str());   // the room's temperature and humidity under it
   String date = dateLine();
   int cut = date.indexOf('\n');
   textCentre(W / 2, 160, F_B24, date.substring(0, cut).c_str());   // the day, bold and big
   textCentre(W / 2, 212, F_S18, date.substring(cut + 1).c_str());   // the date under it
-  lockDrawn = batteryLine() + date;
+  lockDrawn = batteryLine() + climate + date;
   lockBoxes.clear();
   {  // the pinned notes (three at most), newest first, four lines each; a tap on one opens it
     auto idx = listed(false);
@@ -296,7 +305,7 @@ static void drawLock() {
   int count = notesCount(false);
   char buf[32];
   snprintf(buf, sizeof(buf), "%d note%s", count, count == 1 ? "" : "s");
-  textCentre(W / 2, H - 32, F_S12, buf);   // 32 px from the bottom
+  textCentre(W / 2, H - 40, F_S18, buf);   // the note count, larger, near the bottom
   if (!count && !notesCount(true) && !asleep) textCentre(W / 2, H - 76, F_S12, "Hold OK and speak");   // only a board that never had a note: an archive counts
   else if (asleep) iconPadlock(W / 2, H - 76);    // small, just above "N notes", only while the board sleeps
 }
@@ -601,7 +610,7 @@ void uiTick() {
   if (wifiMsg != shown) { shown = wifiMsg; shownAt = millis(); }
   if (wifiMsg.length() && millis() - shownAt > 5000) { wifiMsg = shown = ""; if (screen == SCREEN_WIFI) uiRender(false); }
 }
-void uiMinute() { if (screen == SCREEN_LOCK && batteryLine() + dateLine() != lockDrawn) uiRender(false); }
+void uiMinute() { if (screen == SCREEN_LOCK && batteryLine() + climateLine() + dateLine() != lockDrawn) uiRender(false); }
 
 // The open note or the chat grew (a transcription, an answer, Tidy): show the page where it did.
 void uiTextGrew(const String &noteId, int offset) {

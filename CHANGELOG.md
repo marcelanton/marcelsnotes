@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The lock screen shows the room's temperature and humidity from the SHT40
+  (`21.4 °C · 45 %`), refreshed with the battery each minute and once more
+  just before the board sleeps.
+- The battery reading and the note count on the lock screen are larger (18 pt).
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

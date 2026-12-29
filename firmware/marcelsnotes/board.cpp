@@ -7,7 +7,7 @@
 
 Readings now;
 i2c_master_bus_handle_t sensorBus;
-static i2c_master_dev_handle_t gauge;
+static i2c_master_dev_handle_t gauge, sht;
 
 // ---------------------------------------------------------------- buttons
 
@@ -202,12 +202,40 @@ void sensorsBegin() {
   sensorBus = i2cBus(I2C_NUM_1, PIN_SENSOR_SDA, PIN_SENSOR_SCL);
   if (!sensorBus) return;
   gauge = i2cDevice(sensorBus, ADDR_BQ27220);
+  sht = i2cDevice(sensorBus, ADDR_SHT40);
 }
 
 static bool gaugeWord(uint8_t reg, int16_t &value) {
   uint8_t raw[2];
   if (!gauge || i2c_master_transmit_receive(gauge, &reg, 1, raw, 2, 100) != ESP_OK) return false;
   value = (int16_t)(raw[0] | raw[1] << 8);
+  return true;
+}
+
+// SHT40: CRC-8 over two bytes, polynomial 0x31, init 0xFF.
+static uint8_t shtCrc(const uint8_t *d) {
+  uint8_t crc = 0xFF;
+  for (int i = 0; i < 2; i++) {
+    crc ^= d[i];
+    for (int b = 0; b < 8; b++) crc = (crc & 0x80) ? (uint8_t)(crc << 1) ^ 0x31 : (uint8_t)(crc << 1);
+  }
+  return crc;
+}
+
+// SHT40: 0xFD measures with high precision; ~10 ms later it answers six bytes
+// (temperature and humidity, each with a CRC). T = -45 + 175*raw/65535,
+// RH = -6 + 125*raw/65535; kept as integers (tenths of a degree, percent).
+static bool shtRead(int &tempC10, int &humidity) {
+  if (!sht) return false;
+  uint8_t cmd = 0xFD;
+  if (i2c_master_transmit(sht, &cmd, 1, 100) != ESP_OK) return false;
+  delay(10);
+  uint8_t raw[6];
+  if (i2c_master_receive(sht, raw, 6, 100) != ESP_OK) return false;
+  if (shtCrc(raw) != raw[2] || shtCrc(raw + 3) != raw[5]) return false;
+  int t = (raw[0] << 8) | raw[1], h = (raw[3] << 8) | raw[4];
+  tempC10 = -450 + (1750 * t + 32767) / 65535;
+  humidity = -6 + (125 * h + 32767) / 65535;
   return true;
 }
 
@@ -220,5 +248,13 @@ void readSensors() {
     now.millivolts = mv;
     now.percent = soc;
   }
-  Serial.printf("sensors: battery %s %d mV %d %%, usb power %d\n", now.battery ? "ok" : "MISSING", now.millivolts, now.percent, now.usb);
+  int t10, rh;
+  if (shtRead(t10, rh)) { now.climate = true; now.tempC10 = t10; now.humidity = rh; }
+  Serial.printf("sensors: battery %s %d mV %d %%, usb power %d", now.battery ? "ok" : "MISSING", now.millivolts, now.percent, now.usb);
+  if (now.climate) {
+    int a = now.tempC10 < 0 ? -now.tempC10 : now.tempC10;
+    Serial.printf(", climate %s%d.%d C %d %%\n", now.tempC10 < 0 ? "-" : "", a / 10, a % 10, now.humidity);
+  } else {
+    Serial.printf(", climate MISSING\n");
+  }
 }

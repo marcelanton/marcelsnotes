@@ -138,6 +138,7 @@ static void goToSleep() {
   updMarkGood("sleep");
   uiSleeping(true);
   uiLock();   // the passing chat, if open, is left behind
+  readSensors();   // a last reading, so the sleeping screen shows the current battery and climate
   uiRender(true);
   uiSaveForSleep();
   screenSleep();

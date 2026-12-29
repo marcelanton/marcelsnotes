@@ -7,6 +7,9 @@ struct Readings {
   bool battery;             // the gauge answered
   int millivolts, percent;
   bool usb;
+  bool climate;             // the SHT40 answered
+  int tempC10;              // the room's temperature, tenths of a degree C
+  int humidity;             // the room's relative humidity, percent
 };
 extern Readings now;
 extern i2c_master_bus_handle_t sensorBus;
