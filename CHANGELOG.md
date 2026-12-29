@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 - The lock screen shows the room's temperature and humidity from the SHT40
   (`21.4 °C · 45 %`), refreshed with the battery each minute and once more
@@ -29,5 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Introduced versioning: `VERSION` file as the single source of truth, the
   `MARCELSNOTES_VERSION` build variable, and this changelog.
 
-[Unreleased]: https://github.com/marcelanton/marcelsnotes/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/marcelanton/marcelsnotes/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/marcelanton/marcelsnotes/releases/tag/v0.2.0
 [0.1.0]: https://github.com/marcelanton/marcelsnotes/releases/tag/v0.1.0
