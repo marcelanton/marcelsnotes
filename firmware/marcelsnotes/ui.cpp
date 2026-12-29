@@ -274,6 +274,45 @@ static String lockDrawn;   // the battery, the climate and the date the lock scr
 
 struct LockBox { int y, h; String id; };
 static std::vector<LockBox> lockBoxes;   // the pinned notes on the lock screen, for taps
+
+static int daysInMonth(int year, int mon) {   // mon 0-11
+  static const int d[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  if (mon == 1 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0)) return 29;
+  return d[mon];
+}
+
+// A small month calendar under the date: the current month, Monday first, today inverted.
+// Returns the y where it ends, so the pinned notes start below it.
+static int drawCalendar(int topY) {
+  if (!clockKnown()) return topY;
+  time_t t = time(nullptr); struct tm tm; localtime_r(&t, &tm);
+  int year = tm.tm_year + 1900, mon = tm.tm_mon, today = tm.tm_mday;
+  textCentre(W / 2, topY + 20, F_S12, (String(monthLong(mon)) + " " + year).c_str());
+  static const char *wd[] = {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
+  const int cellW = 32, cellH = 28;
+  int x0 = (W - 7 * cellW) / 2;
+  for (int c = 0; c < 7; c++) textCentre(x0 + c * cellW + cellW / 2, topY + 44, F_S9, wd[c]);
+  struct tm first = tm; first.tm_mday = 1; first.tm_isdst = -1; mktime(&first);
+  int lead = (first.tm_wday + 6) % 7;   // Monday = 0
+  int days = daysInMonth(year, mon);
+  int gy = topY + 54;
+  for (int d = 1; d <= days; d++) {
+    int idx = lead + d - 1, col = idx % 7, row = idx / 7;
+    int cx = x0 + col * cellW, cy = gy + row * cellH;
+    char num[4]; snprintf(num, sizeof(num), "%d", d);
+    if (d == today) {
+      canvas->fillRect(cx + 3, cy + 2, cellW - 6, cellH - 6, INK);
+      canvas->setTextColor(PAPER);
+      textCentre(cx + cellW / 2, cy + cellH - 9, F_S12, num);
+      canvas->setTextColor(INK);
+    } else {
+      textCentre(cx + cellW / 2, cy + cellH - 9, F_S12, num);
+    }
+  }
+  int rows = (lead + days + 6) / 7;
+  return gy + rows * cellH + 6;
+}
+
 static void drawLock() {
   textCentre(W / 2, 56, F_S18, batteryLine().c_str());   // the battery, larger, near the top
   String climate = climateLine();
@@ -283,10 +322,11 @@ static void drawLock() {
   textCentre(W / 2, 160, F_B24, date.substring(0, cut).c_str());   // the day, bold and big
   textCentre(W / 2, 212, F_S18, date.substring(cut + 1).c_str());   // the date under it
   lockDrawn = batteryLine() + climate + date;
+  int calBottom = drawCalendar(248);   // the month, under the date
   lockBoxes.clear();
   {  // the pinned notes (three at most), newest first, four lines each; a tap on one opens it
     auto idx = listed(false);
-    int top = 250, bottom = H - 90;
+    int top = calBottom, bottom = H - 90;
     for (int i : idx) {
       const Note &p = notesAll()[i];
       if (!p.pinned) continue;

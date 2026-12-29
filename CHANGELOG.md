@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`21.4 °C · 45 %`), refreshed with the battery each minute and once more
   just before the board sleeps.
 - The battery reading and the note count on the lock screen are larger (18 pt).
+- A small month calendar on the lock screen, under the date: the current month,
+  Monday first, with today inverted.
 
 ## [0.1.0] - 2026-12-29
 
