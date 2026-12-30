@@ -440,6 +440,25 @@ static void drawSettings() {
   textCentre(W / 2, H - 32, F_S12, "More at marcel.local");
 }
 
+// The menu the lock screen opens: three full-width rows. Up/Down move the ring, OK opens.
+static int menuSel;
+static const int MENU_ROW = 76, MENU_GAP = 18;
+static int menuRowY(int i) { return BAR + 28 + i * (MENU_ROW + MENU_GAP); }
+static void menuOpen() {
+  if (menuSel == 0) uiGo(SCREEN_NOTES);
+  else if (menuSel == 1) uiGo(SCREEN_NEWS);
+  else uiGo(SCREEN_SETTINGS);
+}
+static void drawMenu() {
+  topBar("Menu", true);
+  static const char *items[] = {"Notes", "News", "Settings"};
+  for (int i = 0; i < 3; i++) uiButton(UI_MARGIN, menuRowY(i), W - 2 * UI_MARGIN, MENU_ROW, items[i], i == menuSel);
+}
+static void drawNews() {
+  topBar("News", true);
+  textCentre(W / 2, H / 2, F_S12, "No news yet");
+}
+
 // The network lists (saved and found) share the notes' rule: rows that fill the page, a line
 // under each, "k / n" at the top, Up/Down and a swipe to page.
 static const int NETS_A_PAGE = 8;
@@ -608,6 +627,8 @@ void uiRender(bool full) {
     case SCREEN_WIFI: drawWifi(); break;
     case SCREEN_WIFI_SCAN: drawWifiScan(); break;
     case SCREEN_ABOUT: drawAbout(); break;
+    case SCREEN_MENU: drawMenu(); break;
+    case SCREEN_NEWS: drawNews(); break;
     case SCREEN_LISTENING: drawListening(); break;
   }
   show(full);
@@ -633,7 +654,8 @@ void uiOpenNote(const String &id, int focus) {
 String uiOpenNoteId() { return openId; }
 
 static Screen backFrom(Screen s) {   // a screen that can be gone back to (the export loop and a scan can't)
-  return s == SCREEN_EXPORT ? SCREEN_SETTINGS : s == SCREEN_WIFI_SCAN ? SCREEN_WIFI : s == SCREEN_LISTENING || s == SCREEN_KEYBOARD || s == SCREEN_CHAT ? SCREEN_NOTES : s;
+  return s == SCREEN_EXPORT ? SCREEN_SETTINGS : s == SCREEN_WIFI_SCAN ? SCREEN_WIFI : s == SCREEN_NEWS ? SCREEN_MENU
+         : s == SCREEN_LISTENING || s == SCREEN_KEYBOARD || s == SCREEN_CHAT ? SCREEN_NOTES : s;
 }
 void uiOpenChat(Screen back) {
   if (back != SCREEN_CHAT) chatBack = backFrom(back);   // a new chat remembers where it came from
@@ -716,7 +738,18 @@ void uiTap(int x, int y) {
   switch (screen) {
     case SCREEN_LOCK:
       for (auto &b : lockBoxes) if (y >= b.y && y < b.y + b.h) { uiOpenNote(b.id, 0); return; }
-      uiGo(SCREEN_NOTES);   // a tap opens the list; the OK button goes back to where the lock came from
+      uiGo(SCREEN_MENU);   // a tap opens the menu; the OK button goes back to where the lock came from
+      break;
+    case SCREEN_MENU: {
+      if (leftIcon(x, y)) { uiGo(SCREEN_LOCK); break; }
+      for (int i = 0; i < 3; i++) {
+        int ry = menuRowY(i);
+        if (y >= ry && y < ry + MENU_ROW) { menuSel = i; menuOpen(); break; }
+      }
+      break;
+    }
+    case SCREEN_NEWS:
+      if (leftIcon(x, y)) uiGo(SCREEN_MENU);
       break;
     case SCREEN_NOTES: {
       if (leftIcon(x, y)) { uiLock(); break; }
@@ -879,6 +912,7 @@ void uiSwipe(int x, int y, int dx, int dy) {
 void uiOk() {
   switch (screen) {
     case SCREEN_LOCK: uiGo(lockFrom); break;
+    case SCREEN_MENU: menuOpen(); break;
     case SCREEN_KEYBOARD: keyboardResult(KB_DONE); break;   // OK is Done
     case SCREEN_LISTENING: break;
     default: uiLock(); break;   // one click locks
@@ -898,6 +932,11 @@ void uiMove(int by) {
     case SCREEN_WIFI_SCAN: pg = &scanPage; pages = netPages(seen.size()); break;
     case SCREEN_WIFI: pg = &wifiPage; pages = netPages(cfg::wifiNetworks().size()); break;
     case SCREEN_NOTES: case SCREEN_ARCHIVE: pg = &page; pages = listPages(screen == SCREEN_ARCHIVE); break;
+    case SCREEN_MENU: {
+      int s = constrain(menuSel + by, 0, 2);
+      if (s != menuSel || hadMsg) { menuSel = s; uiRender(false); }
+      return;
+    }
     default: return;
   }
   int p = constrain(*pg + by, 0, pages - 1);
@@ -924,7 +963,7 @@ void uiSaveForSleep() {
   rtcPage = page; rtcLockFrom = lockFrom;
 }
 bool uiRestoreAfterSleep() {
-  if (rtcScreen < 0 || rtcScreen > SCREEN_ABOUT || rtcLockFrom < 0 || rtcLockFrom > SCREEN_ABOUT) return false;   // nothing kept, or not a screen
+  if (rtcScreen < 0 || rtcScreen > SCREEN_NEWS || rtcLockFrom < 0 || rtcLockFrom > SCREEN_NEWS) return false;   // nothing kept, or not a screen
   rtcOpenId[sizeof rtcOpenId - 1] = 0;
   screen = backFrom((Screen)rtcScreen); openId = rtcOpenId; page = rtcPage; lockFrom = backFrom((Screen)rtcLockFrom);
   if (lockFrom == SCREEN_LOCK) lockFrom = SCREEN_NOTES;

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A menu the lock screen opens (a tap): **Notes**, **News**, **Settings**, full-width
+  rows. Up/Down move the ring, OK opens; News is a placeholder until the feed is added.
 - The note's recording is copied to the microSD card next to its text
   (`<date>-<id>.wav` beside `<date>-<id>.md`), a chunk at a time so the board
   stays responsive; a deleted note's recording moves to `/sd/Notes/deleted` too.
