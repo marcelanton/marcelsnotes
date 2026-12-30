@@ -38,6 +38,7 @@ static bool parseLine(const String &line, Note &n) {
   if (pj::member(v, "ar", f) && pj::boolean(f, b)) n.archived = b;
   if (pj::member(v, "o", f)) pj::str(f, n.orig);
   if (pj::member(v, "k", f) && pj::num(f, num)) n.cost = num;
+  if (pj::member(v, "sy", f) && pj::num(f, num)) n.synced = num;
   if (pj::member(v, "td", f) && pj::boolean(f, b)) n.tidying = b;
   if (pj::member(v, "q", f) && pj::boolean(f, b)) n.asked = b;
   if (pj::member(v, "qw", f) && pj::boolean(f, b)) n.asking = b;
@@ -51,6 +52,7 @@ static String lineOf(const Note &n) {
   if (n.archived) s += ",\"ar\":true";
   if (n.orig.length()) s += ",\"o\":" + pj::esc(n.orig);
   if (n.cost) s += ",\"k\":" + String(n.cost);
+  if (n.synced) s += ",\"sy\":" + String(n.synced);
   if (n.tidying) s += ",\"td\":true";
   if (n.asked) s += ",\"q\":true";
   if (n.asking) s += ",\"qw\":true";
@@ -77,8 +79,40 @@ static void sweepQueue() {
   }
 }
 
+// Deletions that still have to reach the server (sync.cpp reads them): the ids live in a
+// small file, so they survive a restart.
+static const char *DEL_FILE = "/sync-del.txt";
+static std::vector<String> pendingDeletes;
+
+static void deletesSave() {
+  File f = LittleFS.open(DEL_FILE, "w");
+  if (!f) return;
+  for (auto &id : pendingDeletes) { f.print(id); f.print('\n'); }
+  f.close();
+}
+static void deletesLoad() {
+  pendingDeletes.clear();
+  File f = LittleFS.open(DEL_FILE, "r");
+  if (!f) return;
+  while (f.available()) { String id = f.readStringUntil('\n'); id.trim(); if (id.length()) pendingDeletes.push_back(id); }
+  f.close();
+}
+void notesDeleteQueued(const String &id) {
+  for (auto &x : pendingDeletes) if (x == id) return;
+  if (pendingDeletes.size() >= 500) pendingDeletes.erase(pendingDeletes.begin());
+  pendingDeletes.push_back(id);
+  deletesSave();
+}
+bool notesDeletesPending() { return !pendingDeletes.empty(); }
+String notesDeleteFirst() { return pendingDeletes.empty() ? String() : pendingDeletes.front(); }
+void notesDeleteDone(const String &id) {
+  for (size_t i = 0; i < pendingDeletes.size(); i++) if (pendingDeletes[i] == id) { pendingDeletes.erase(pendingDeletes.begin() + i); break; }
+  deletesSave();
+}
+
 void notesBegin() {
   items.clear();
+  deletesLoad();
   if (!LittleFS.exists("/queue")) LittleFS.mkdir("/queue");
   File f = LittleFS.open(FILE_NAME, "r");
   if (!f) { Serial.println("notes: none saved"); return; }
@@ -154,6 +188,7 @@ bool notesRemove(const String &id, bool keepAudio) {
       items.erase(items.begin() + i);
       if (!notesSave()) { items.insert(items.begin() + i, kept); return false; }
       if (kept.audio.length() && !keepAudio) LittleFS.remove(kept.audio);
+      notesDeleteQueued(id);   // the server has to hear about it too
       return true;
     }
   return false;
@@ -170,6 +205,7 @@ bool notesRemoveArchived() {
   items = keep;
   if (!notesSave()) { items = was; return false; }
   for (auto &p : audio) LittleFS.remove(p);
+  for (auto &n : was) if (n.archived) notesDeleteQueued(n.id);
   return true;
 }
 

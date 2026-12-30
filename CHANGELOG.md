@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Notes are pushed to your own server (one-way, text only), set up on `marcel.local`
+  under Settings → Server; a deleted note's deletion goes too, and a failed push is
+  retried. The recordings stay on the board.
 - `server/`: an optional self-hosted service (FastAPI + SQLite, Docker) for the notes
   the board will push and the news feed it will fetch, with an admin page to read and
   manage both. The board side is still to come.

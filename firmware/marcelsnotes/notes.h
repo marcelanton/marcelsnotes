@@ -11,6 +11,7 @@ struct Note {
   String orig;        // the text before Tidy, "" when never tidied
   uint32_t created = 0, modified = 0;
   uint32_t cost = 0;  // what the note cost so far, in millionths of a US dollar (transcriptions, answers, Tidy)
+  uint32_t synced = 0;  // the `modified` value last pushed to the server; 0: never pushed
   uint16_t secs = 0;  // recording length, for pending audio
   bool pinned = false, archived = false;
   bool asked = false;     // a chat note (Up held): question, blank line, answer, blank line, question...
@@ -39,3 +40,10 @@ String notesNewId();
 std::vector<int> notesSorted(int which, bool newestFirst);   // indexes into notesAll(): which 0 the list, 1 the archive, 2 all
 String notesWaitText(const Note &n);                 // what the note waits for, and why when something is in the way: "Recording, 12 s, waiting for Wi-Fi", "(asking…)", "(tidying: OpenRouter: no credit, trying again)", or ""
 void notesFixClock(uint32_t bootTime);               // the clock was just set: notes made before it (dated 1970) move to this boot's real time
+
+// The server sync (sync.cpp): ids of deleted notes whose deletion still has to reach the
+// server. Kept in LittleFS, so it survives a restart.
+void notesDeleteQueued(const String &id);            // remember a deletion to push
+bool notesDeletesPending();
+String notesDeleteFirst();
+void notesDeleteDone(const String &id);

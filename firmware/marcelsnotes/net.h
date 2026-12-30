@@ -27,3 +27,8 @@ String netFailText(const char *who, int code);
 // returns the HTTP status, or a negative HTTPC_ERROR_* code. `headers`: extra lines, each ending in \r\n.
 // `before` and `after` go around the body (a multipart form's parts), so a big body is sent where it lies.
 int netPost(const char *host, const char *path, const String &headers, const uint8_t *body, size_t len, String &reply, uint32_t timeoutMs, const String &before = "", const String &after = "");
+
+// A GET, POST or DELETE with a plain body, for the notes push and the news feed. `secure` picks
+// TLS (the default everywhere) or a plain socket (a dev build talking to a server on the LAN).
+// Same return as netPost.
+int netRequest(const char *method, const char *host, uint16_t port, bool secure, const char *path, const String &headers, const uint8_t *body, size_t len, String &reply, uint32_t timeoutMs);

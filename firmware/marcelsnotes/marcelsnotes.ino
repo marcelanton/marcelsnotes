@@ -21,6 +21,7 @@
 #include "screen.h"
 #include "sdnotes.h"
 #include "stt.h"
+#include "sync.h"
 #include "touch.h"
 #include "ui.h"
 #include "web.h"
@@ -198,6 +199,13 @@ static void serialCommand(char *line) {
     Serial.println("time: set (local)");
     uiRender(false);
   } else if (!strncmp(VERSION, "dev", 3) && !strncmp(line, "note add ", 9)) { notesAdd(line + 9, "", 0); uiRender(false); Serial.println("note: added"); }
+  else if (!strncmp(VERSION, "dev", 3) && !strncmp(line, "note del ", 9)) { Serial.printf("note: %s\n", notesRemove(line + 9) ? "deleted" : "not found"); uiNotesChanged(); }
+  else if (!strncmp(VERSION, "dev", 3) && !strncmp(line, "note edit ", 10)) {   // note edit <id> <text>
+    char *sp = strchr(line + 10, ' ');
+    if (!sp) { Serial.println("note edit <id> <text>"); return; }
+    *sp = 0;
+    Serial.printf("note: %s\n", notesApply(line + 10, "edit", sp + 1) ? "edited" : "not found"); uiNotesChanged();
+  }
   else if (!strncmp(VERSION, "dev", 3) && !strcmp(line, "notes")) { for (auto &n : notesAll()) Serial.printf("%s %lu %s%s%s %s\n", n.id.c_str(), (unsigned long)n.created, n.pinned ? "P" : "-", n.archived ? "A" : "-", n.audio.length() ? "W" : "-", n.audio.length() ? n.audio.c_str() : n.text.c_str()); }
   else if (!strncmp(VERSION, "dev", 3) && !strcmp(line, "wipe")) { for (auto &n : notesAll()) if (n.audio.length()) LittleFS.remove(n.audio); notesAll().clear(); notesSave(); uiRender(false); Serial.println("notes: wiped"); }
   else if (sscanf(line, "tap %d %d", &x, &y) == 2) uiTap(x, y);
@@ -219,6 +227,19 @@ static void serialCommand(char *line) {
     for (auto &n : cfg::wifiNetworks()) { int rssi = 0; for (auto &x : seen) if (x.ssid == n.ssid) rssi = x.rssi; Serial.printf("wifi: %s %s\n", n.ssid.c_str(), rssi ? (String("in range, ") + rssi + " dBm").c_str() : "not in range"); }
   }
   else if (!strcmp(line, "sensors")) readSensors();
+  else if (!strcmp(line, "sync")) Serial.printf("sync: %s\n", syncStatus().c_str());
+  else if (!strcmp(line, "syncpush")) { syncNow(); Serial.printf("sync: %s\n", syncStatus().c_str()); }
+  else if (!strncmp(VERSION, "dev", 3) && !strncmp(line, "sync set ", 9)) {   // sync set <url> <token>
+    char *sp = strchr(line + 9, ' ');
+    if (!sp) { Serial.println("sync set <url> <token>"); return; }
+    *sp = 0;
+    String err;
+    cfg::setStr("sync.url", line + 9, err);
+    if (!err.length()) cfg::setStr("sync.token", sp + 1, err);
+    if (!err.length()) cfg::setFlag("sync.enabled", true, err);
+    syncNow();
+    Serial.printf("sync: %s\n", err.length() ? err.c_str() : syncStatus().c_str());
+  }
   else if (!strcmp(line, "sdls")) sdNotesList();
   else if (!strncmp(line, "sdread ", 7)) sdNotesRead(line + 7);
   else if (!strcmp(line, "fs")) { Serial.printf("fs: %u used of %u\n", (unsigned)LittleFS.usedBytes(), (unsigned)LittleFS.totalBytes()); File d = LittleFS.open("/queue"); File f; while ((f = d.openNextFile())) Serial.printf("  %s %u\n", f.name(), (unsigned)f.size()); }
@@ -314,6 +335,7 @@ void setup() {
   if (!touchBegin()) Serial.println("touch: FAILED");
   netBegin();
   sttBegin();
+  syncBegin();
   webBegin();
   if (why == ESP_SLEEP_WAKEUP_EXT1 && uiRestoreAfterSleep()) uiRender(false);  // the lock screen stayed; unlocking goes back where it was
   else { screen = SCREEN_LOCK; uiRender(true); }
@@ -346,6 +368,7 @@ void loop() {
   netTick();
   uiTick();
   sttTick();
+  syncTick();
   webTick();
   exportTick();
   sdNotesTick();

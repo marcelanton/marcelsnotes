@@ -33,6 +33,10 @@ static const CfgKey KEYS[] = {
   {"export.archive",    "exp_arch",  CFG_BOOL,  false, CHK_TEXT,  0,   0,     "true"},
   {"web.pass",          "web_pass",  CFG_STR,   true,  CHK_TOKEN, 0,   80,    ""},      // marcel.local's password as salt$sha256, "" until one is made
   {"web.session",       "web_sess",  CFG_STR,   true,  CHK_TOKEN, 0,   64,    ""},      // what a browser that gave the password carries from then on
+  {"sync.enabled",      "sync_on",   CFG_BOOL,  false, CHK_TEXT,  0,   0,     "false"},  // push the notes to a server
+  {"sync.url",          "sync_url",  CFG_STR,   false, CHK_TOKEN, 0,   200,   ""},      // https://host[:port][/base]
+  {"sync.token",        "sync_tok",  CFG_STR,   true,  CHK_TOKEN, 0,   128,   ""},      // the server's bearer token
+  {"sync.interval",     "sync_int",  CFG_INT,   false, CHK_TEXT,  1,   1440,  "15"},    // minutes between retries after a failure
 };
 static const size_t N = sizeof(KEYS) / sizeof(KEYS[0]);
 static const char *NS = "pcfg0";   // the namespace the earlier versions wrote: nothing to migrate

@@ -18,6 +18,7 @@
 #include "ota.h"
 #include "provjson.h"
 #include "stt.h"
+#include "sync.h"
 #include "semver.h"
 #include <vector>
 
@@ -243,6 +244,11 @@ static void sendPage(const String &msg) {
   p += "</select>";
   p += "<label for='sleep'>On battery, sleep after this many minutes without a touch or a button (Wi-Fi and this page go off; OK wakes it)</label><input type='number' id='sleep' name='sleep' min='1' max='1440' value='" + String(cfg::num("sleep.min")) + "'>";
   p += "<label class='check'><input type='checkbox' name='archive' " + String(cfg::flag("export.archive") ? "checked" : "") + "> Archive notes after exporting</label>";
+  p += "<h2 style='margin-top:20px'>Server</h2><p class='mute'>Push every note to your own server (text only; the recordings stay on the board). " + html(syncStatus()) + "</p>";
+  p += "<label class='check'><input type='checkbox' name='syncen' " + String(cfg::flag("sync.enabled") ? "checked" : "") + "> Push notes to a server</label>";
+  p += "<label for='syncurl'>Server URL (https://…)</label><input type='text' id='syncurl' name='syncurl' value='" + html(cfg::str("sync.url")) + "' placeholder='https://notes.example.com' autocapitalize='off' autocorrect='off' spellcheck='false'>";
+  p += "<label for='synctok'>Server token</label><div class='row' style='margin-bottom:6px'>" + String(cfg::str("sync.token").length() ? "<span class='mute' style='margin:0'>Set. Paste a new one below to replace it</span>" : "<span class='mute' style='margin:0'>The token the server was started with (DEVICE_TOKEN)</span>") + "</div><input type='password' id='synctok' name='synctok' placeholder='…' autocomplete='off'>";
+  p += "<label for='syncint'>Retry every (minutes) when the server can't be reached</label><input type='number' id='syncint' name='syncint' min='1' max='1440' value='" + String(cfg::num("sync.interval")) + "'>";
   p += "<p></p><input class='o' type='submit' value='Save settings'></form>";
   p += "<h2 style='margin-top:20px'>Costs</h2><p class='mute'>What OpenRouter charged for transcriptions and answers (a transcription it doesn't report is priced by its length). Deleting a note keeps its cost here.</p>";
   costRows(p, "Last 7 days", 7, costDaysAgo, costDayLabel);
@@ -377,6 +383,11 @@ static void handleSettings() {
   }
   if (!err.length() && server.arg("sleep").length()) cfg::setNum("sleep.min", server.arg("sleep").toInt(), err);
   if (!err.length() && server.hasArg("boxes")) cfg::setFlag("export.archive", server.hasArg("archive"), err);
+  if (!err.length() && server.hasArg("boxes")) cfg::setFlag("sync.enabled", server.hasArg("syncen"), err);
+  if (!err.length() && server.hasArg("syncurl")) cfg::setStr("sync.url", server.arg("syncurl"), err);
+  if (!err.length() && server.hasArg("synctok") && server.arg("synctok").length()) cfg::setStr("sync.token", server.arg("synctok"), err);
+  if (!err.length() && server.arg("syncint").length()) cfg::setNum("sync.interval", server.arg("syncint").toInt(), err);
+  if (!err.length()) syncNow();   // the settings changed: try at once
   sttRetry();   // a new key or model: what was refused goes out again
   uiNotesChanged();
   flash = err.length() ? "Not saved: " + plain(err) + ". The fields above it were saved." : "Saved";

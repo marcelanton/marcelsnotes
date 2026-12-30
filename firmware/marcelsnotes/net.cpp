@@ -238,7 +238,7 @@ String netFailText(const char *who, int code) {
 
 // ---------------------------------------------------------------- a POST by hand
 
-static bool readLine(WiFiClientSecure &tls, String &line, uint32_t deadline) {
+static bool readLine(Client &tls, String &line, uint32_t deadline) {
   line = "";
   while (millis() < deadline) {
     if (!tls.available()) { if (!tls.connected()) return line.length() > 0; delay(5); continue; }
@@ -251,7 +251,7 @@ static bool readLine(WiFiClientSecure &tls, String &line, uint32_t deadline) {
 }
 
 // 1 KB at a time: larger writes get the connection reset on this core.
-static bool sendAll(WiFiClientSecure &tls, const uint8_t *b, size_t len) {
+static bool sendAll(Client &tls, const uint8_t *b, size_t len) {
   size_t sent = 0;
   while (sent < len) {
     size_t w = tls.write(b + sent, min<size_t>(1024, len - sent));
@@ -262,18 +262,8 @@ static bool sendAll(WiFiClientSecure &tls, const uint8_t *b, size_t len) {
   return true;
 }
 
-int netPost(const char *host, const char *path, const String &headers, const uint8_t *body, size_t len, String &reply, uint32_t timeoutMs, const String &before, const String &after) {
-  CpuFast fast;   // TLS is CPU-bound: run it at 240 MHz
-  reply = "";
-  WiFiClientSecure tls;
-  netTrust(tls);
-  if (!tls.connect(host, 443, 15000)) { reply = "connect failed"; return HTTPC_ERROR_CONNECTION_REFUSED; }
-  String h = String("POST ") + path + " HTTP/1.1\r\nHost: " + host + "\r\nUser-Agent: marcelsnotes/" + VERSION + "\r\nConnection: close\r\nAccept: application/json\r\n" + headers + "Content-Length: " + String(before.length() + len + after.length()) + "\r\n\r\n";
-  if (tls.write((const uint8_t *)h.c_str(), h.length()) != h.length()) { tls.stop(); reply = "header send failed"; return HTTPC_ERROR_SEND_HEADER_FAILED; }
-  if (!sendAll(tls, (const uint8_t *)before.c_str(), before.length()) || !sendAll(tls, body, len) || !sendAll(tls, (const uint8_t *)after.c_str(), after.length())) {
-    tls.stop(); reply = "body send failed"; return HTTPC_ERROR_SEND_PAYLOAD_FAILED;
-  }
-  uint32_t deadline = millis() + timeoutMs;
+// The status line and the body. Returns the HTTP status, or a negative HTTPC_ERROR_* code.
+static int readReply(Client &tls, String &reply, uint32_t deadline) {
   String line;
   if (!readLine(tls, line, deadline) || !line.startsWith("HTTP/1.")) { tls.stop(); reply = "no status line"; return HTTPC_ERROR_READ_TIMEOUT; }
   int code = line.substring(9, 12).toInt();
@@ -306,4 +296,34 @@ int netPost(const char *host, const char *path, const String &headers, const uin
   }
   tls.stop();
   return code;
+}
+
+int netPost(const char *host, const char *path, const String &headers, const uint8_t *body, size_t len, String &reply, uint32_t timeoutMs, const String &before, const String &after) {
+  CpuFast fast;   // TLS is CPU-bound: run it at 240 MHz
+  reply = "";
+  WiFiClientSecure tls;
+  netTrust(tls);
+  if (!tls.connect(host, 443, 15000)) { reply = "connect failed"; return HTTPC_ERROR_CONNECTION_REFUSED; }
+  String h = String("POST ") + path + " HTTP/1.1\r\nHost: " + host + "\r\nUser-Agent: marcelsnotes/" + VERSION + "\r\nConnection: close\r\nAccept: application/json\r\n" + headers + "Content-Length: " + String(before.length() + len + after.length()) + "\r\n\r\n";
+  if (tls.write((const uint8_t *)h.c_str(), h.length()) != h.length()) { tls.stop(); reply = "header send failed"; return HTTPC_ERROR_SEND_HEADER_FAILED; }
+  if (!sendAll(tls, (const uint8_t *)before.c_str(), before.length()) || !sendAll(tls, body, len) || !sendAll(tls, (const uint8_t *)after.c_str(), after.length())) {
+    tls.stop(); reply = "body send failed"; return HTTPC_ERROR_SEND_PAYLOAD_FAILED;
+  }
+  return readReply(tls, reply, millis() + timeoutMs);
+}
+
+// A GET, POST or DELETE with a plain body (the notes push, the news feed). TLS unless a dev
+// build is pointed at a server on the LAN.
+int netRequest(const char *method, const char *host, uint16_t port, bool secure, const char *path, const String &headers, const uint8_t *body, size_t len, String &reply, uint32_t timeoutMs) {
+  CpuFast fast;
+  reply = "";
+  WiFiClientSecure tls;
+  WiFiClient plain;
+  Client *c = &plain;
+  if (secure) { netTrust(tls); c = &tls; }
+  if (!c->connect(host, port)) { reply = "connect failed"; return HTTPC_ERROR_CONNECTION_REFUSED; }
+  String h = String(method) + " " + path + " HTTP/1.1\r\nHost: " + host + "\r\nUser-Agent: marcelsnotes/" + VERSION + "\r\nConnection: close\r\nAccept: application/json\r\n" + headers + "Content-Length: " + String(len) + "\r\n\r\n";
+  if (c->write((const uint8_t *)h.c_str(), h.length()) != h.length()) { c->stop(); reply = "header send failed"; return HTTPC_ERROR_SEND_HEADER_FAILED; }
+  if (len && !sendAll(*c, body, len)) { c->stop(); reply = "body send failed"; return HTTPC_ERROR_SEND_PAYLOAD_FAILED; }
+  return readReply(*c, reply, millis() + timeoutMs);
 }
