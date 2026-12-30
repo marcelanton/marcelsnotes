@@ -11,6 +11,8 @@ bool netUp();
 String netName();
 String netAddress();
 int netSignal();
+int netNtpStatus();              // the SNTP sync status: 0 reset, 1 completed, 2 in progress
+void netClockRestart();          // start the clock again (a dev diagnostic)
 
 struct NetSeen { String ssid; int rssi; bool secure; };
 bool netScan(std::vector<NetSeen> &out, String &why);                       // blocking, a few seconds

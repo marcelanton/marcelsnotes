@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   microSD mirror rewrites only the notes that changed; `sleep.min` default is 1 minute.
 
 ### Fixed
+- The clock is taken from the network only once NTP has really answered. Before, a
+  stale RTC time counted as "the clock is known", so the board could stay months off
+  and the RTC was never corrected.
 - The mDNS hostname is `marcel.local` (it was still `brain.local`).
 
 ## [0.2.0] - 2026-12-29

@@ -232,6 +232,8 @@ static void serialCommand(char *line) {
   else if (!strcmp(line, "syncpush")) { syncNow(); Serial.printf("sync: %s\n", syncStatus().c_str()); }
   else if (!strcmp(line, "news")) Serial.printf("news: %s\n", newsStatus().c_str());
   else if (!strcmp(line, "newsfetch")) { newsFetchNow(); Serial.println("news: fetching"); }
+  else if (!strcmp(line, "ntp")) Serial.printf("ntp: status %d, time %lu, known %d\n", netNtpStatus(), (unsigned long)time(nullptr), clockKnown());
+  else if (!strncmp(VERSION, "dev", 3) && !strcmp(line, "ntprestart")) { netClockRestart(); Serial.println("ntp: restarted"); }
   else if (!strncmp(VERSION, "dev", 3) && !strncmp(line, "sync set ", 9)) {   // sync set <url> <token>
     char *sp = strchr(line + 9, ' ');
     if (!sp) { Serial.println("sync set <url> <token>"); return; }

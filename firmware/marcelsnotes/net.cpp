@@ -20,6 +20,7 @@ static bool radioOn_;            // the radio was started
 static int tryIndex = -1;        // the saved network being tried, -1: none
 static uint32_t tryAt, backoffUntil;
 static bool wasUp, clockStarted, rtcSynced, mdnsOn;
+static volatile bool clockSynced;   // the SNTP callback fired: the time really came from the network
 RTC_DATA_ATTR static char locatedOn[33];   // the network the time zone and language were last taken from; kept across sleep, so a wake on the same network asks nothing
 static volatile uint8_t lastReason;
 
@@ -40,6 +41,9 @@ void netBegin() {
 }
 
 // The time servers as addresses, so SNTP never does DNS from lwIP's core (upstream's finding).
+// The callback fires when the time really arrives from the network: only then is the RTC written,
+// so a stale RTC is corrected instead of being trusted (it used to be taken as "the clock is known").
+static void onClockSynced(struct timeval *) { clockSynced = true; }
 static void startClock() {
   static char servers[2][46];
   static const char *const NAMES[2] = {"pool.ntp.org", "time.cloudflare.com"};
@@ -52,9 +56,14 @@ static void startClock() {
   static String tz;
   tz = getenv("TZ") ? getenv("TZ") : "UTC0";
   configTzTime(tz.c_str(), servers[0], servers[1]);
+  esp_sntp_set_time_sync_notification_cb(onClockSynced);
   clockStarted = true;
   rtcSynced = false;
+  clockSynced = false;
 }
+
+int netNtpStatus() { return (int)esp_sntp_get_sync_status(); }
+void netClockRestart() { startClock(); }
 
 // Where the board is, from its public address (ip-api.com, no key, nothing sent but the request):
 // the time zone follows a change of network (travel; one set by hand at marcel.local stays until then), the language is filled in once, when it is empty.
@@ -106,7 +115,7 @@ void netTick() {
   if (!up && wasUp) Serial.printf("wifi: dropped (reason %d)\n", lastReason);
   wasUp = up;
   if (up) {
-    if (clockStarted && !rtcSynced && clockKnown()) {
+    if (clockStarted && !rtcSynced && clockSynced) {
       static bool fixed;
       if (!fixed) { fixed = true; notesFixClock(time(nullptr) - millis() / 1000); }   // notes made before the clock was known
       rtcFromSystem(); rtcSynced = true; Serial.println("rtc: set from the network");
