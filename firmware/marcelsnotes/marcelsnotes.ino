@@ -15,6 +15,7 @@
 #include "config.h"
 #include "export.h"
 #include "net.h"
+#include "news.h"
 #include "notes.h"
 #include "ota.h"
 #include "rtc.h"
@@ -229,6 +230,8 @@ static void serialCommand(char *line) {
   else if (!strcmp(line, "sensors")) readSensors();
   else if (!strcmp(line, "sync")) Serial.printf("sync: %s\n", syncStatus().c_str());
   else if (!strcmp(line, "syncpush")) { syncNow(); Serial.printf("sync: %s\n", syncStatus().c_str()); }
+  else if (!strcmp(line, "news")) Serial.printf("news: %s\n", newsStatus().c_str());
+  else if (!strcmp(line, "newsfetch")) { newsFetchNow(); Serial.println("news: fetching"); }
   else if (!strncmp(VERSION, "dev", 3) && !strncmp(line, "sync set ", 9)) {   // sync set <url> <token>
     char *sp = strchr(line + 9, ' ');
     if (!sp) { Serial.println("sync set <url> <token>"); return; }
@@ -336,6 +339,7 @@ void setup() {
   netBegin();
   sttBegin();
   syncBegin();
+  newsBegin();
   webBegin();
   if (why == ESP_SLEEP_WAKEUP_EXT1 && uiRestoreAfterSleep()) uiRender(false);  // the lock screen stayed; unlocking goes back where it was
   else { screen = SCREEN_LOCK; uiRender(true); }
@@ -369,6 +373,7 @@ void loop() {
   uiTick();
   sttTick();
   syncTick();
+  newsTick();
   webTick();
   exportTick();
   sdNotesTick();

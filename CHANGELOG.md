@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The **News** screen shows the feed the server sends: fetched when the board wakes
+  and the last fetch is over an hour old, kept on the microSD card (`/sd/News/news.json`),
+  one item a tap, with the link as a QR code.
 - Notes are pushed to your own server (one-way, text only), set up on `marcel.local`
   under Settings → Server; a deleted note's deletion goes too, and a failed push is
   retried. The recordings stay on the board.

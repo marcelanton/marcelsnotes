@@ -8,3 +8,5 @@ void syncTick();                  // call from loop(): pushes what waits, one no
 bool syncConfigured();            // enabled, with a URL and a token
 String syncStatus();              // a line for the page and the serial port
 void syncNow();                   // the settings changed: try again at once
+bool syncServer(String &host, uint16_t &port, bool &secure, String &base);   // the configured URL, split
+String syncToken();               // the configured token

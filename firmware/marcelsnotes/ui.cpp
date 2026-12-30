@@ -1,5 +1,6 @@
 #include "ui.h"
 #include <time.h>
+#include <qrcode.h>
 #include <algorithm>
 #include <vector>
 #include "board.h"
@@ -10,6 +11,7 @@
 #include "export.h"
 #include "keyboard.h"
 #include "net.h"
+#include "news.h"
 #include "notes.h"
 #include "ota.h"
 #include "provjson.h"
@@ -454,9 +456,90 @@ static void drawMenu() {
   static const char *items[] = {"Notes", "News", "Settings"};
   for (int i = 0; i < 3; i++) uiButton(UI_MARGIN, menuRowY(i), W - 2 * UI_MARGIN, MENU_ROW, items[i], i == menuSel);
 }
+// The news feed: what the server last sent, kept on the card. A tap opens one item.
+static std::vector<NewsItem> newsItems;
+static int newsPage, newsPages = 1, newsOpen = -1;
+static const int NEWS_PER_PAGE = 4;
+
+static void newsReload() {
+  newsItems.clear();
+  newsLoad(newsItems);
+  newsPage = 0;
+  newsPages = max(1, ((int)newsItems.size() + NEWS_PER_PAGE - 1) / NEWS_PER_PAGE);
+}
+
+static String newsMeta(const NewsItem &it) {
+  String m = it.source;
+  if (it.published) m += (m.length() ? " · " : "") + dateText(it.published, "%d %b, %H:%M");
+  return m;
+}
+
 static void drawNews() {
   topBar("News", true);
-  textCentre(W / 2, H / 2, F_S12, "No news yet");
+  if (newsItems.empty()) {
+    textCentre(W / 2, H / 2 - 24, F_S12, "No news yet");
+    textCentre(W / 2, H / 2 + 16, F_S9, newsStatus().c_str());
+    return;
+  }
+  int top = BAR + 10, bottom = FOOT_Y - 10, rowH = (bottom - top) / NEWS_PER_PAGE;
+  for (int k = 0; k < NEWS_PER_PAGE; k++) {
+    int i = newsPage * NEWS_PER_PAGE + k;
+    if (i >= (int)newsItems.size()) break;
+    const NewsItem &it = newsItems[i];
+    int y = top + k * rowH;
+    auto tl = wrapLines(F_B12, it.title, W - 48, 1);
+    if (!tl.empty()) text(24, y + 26, F_B12, tl[0].c_str());
+    text(24, y + 46, F_S9, newsMeta(it).c_str());
+    auto sl = wrapLines(F_S9, it.summary, W - 48, 2);
+    for (size_t j = 0; j < sl.size(); j++) text(24, y + 68 + j * 20, F_S9, sl[j].c_str());
+    canvas->drawFastHLine(24, y + rowH - 1, W - 48, INK);
+  }
+  pageMark(newsPage, newsPages);
+}
+
+static int newsRowAt(int y) {
+  int top = BAR + 10, bottom = FOOT_Y - 10, rowH = (bottom - top) / NEWS_PER_PAGE;
+  if (y < top || y >= top + NEWS_PER_PAGE * rowH) return -1;
+  int i = newsPage * NEWS_PER_PAGE + (y - top) / rowH;
+  return i < (int)newsItems.size() ? i : -1;
+}
+
+static int nqrX, nqrY, nqrPx;
+static void qrDrawNews(esp_qrcode_handle_t q) {
+  int n = esp_qrcode_get_size(q), m = max(1, nqrPx / (n + 8));
+  int ox = nqrX + (nqrPx - n * m) / 2, oy = nqrY + (nqrPx - n * m) / 2;
+  canvas->fillRect(nqrX, nqrY, nqrPx, nqrPx, PAPER);
+  for (int y = 0; y < n; y++)
+    for (int x = 0; x < n; x++)
+      if (esp_qrcode_get_module(q, x, y)) canvas->fillRect(ox + x * m, oy + y * m, m, m, INK);
+}
+
+static void drawNewsItem() {
+  topBar("News", true);
+  if (newsOpen < 0 || newsOpen >= (int)newsItems.size()) { textCentre(W / 2, H / 2, F_S12, "Gone"); return; }
+  const NewsItem &it = newsItems[newsOpen];
+  int y = BAR + 30;
+  auto tl = wrapLines(F_B12, it.title, W - 48, 2);
+  for (auto &l : tl) { text(24, y, F_B12, l.c_str()); y += 28; }
+  y += 4;
+  text(24, y, F_S9, newsMeta(it).c_str());
+  y += 28;
+  int qrPx = it.url.length() ? 220 : 0;
+  int qrTop = FOOT_Y - 16 - qrPx;
+  auto sl = wrapLines(F_S12, it.summary, W - 48, 100);
+  for (auto &l : sl) {
+    if (qrPx && y + 22 > qrTop) break;   // the code takes the room that is left
+    text(24, y, F_S12, l.c_str());
+    y += 24;
+  }
+  if (qrPx) {
+    nqrX = (W - qrPx) / 2; nqrY = qrTop; nqrPx = qrPx;
+    esp_qrcode_config_t c = ESP_QRCODE_CONFIG_DEFAULT();
+    c.display_func = qrDrawNews;
+    c.max_qrcode_version = 25;
+    c.qrcode_ecc_level = ESP_QRCODE_ECC_MED;
+    if (esp_qrcode_generate(&c, it.url.c_str()) != ESP_OK) textCentre(W / 2, qrTop + qrPx / 2, F_S9, "Couldn't make the code");
+  }
 }
 
 // The network lists (saved and found) share the notes' rule: rows that fill the page, a line
@@ -629,6 +712,7 @@ void uiRender(bool full) {
     case SCREEN_ABOUT: drawAbout(); break;
     case SCREEN_MENU: drawMenu(); break;
     case SCREEN_NEWS: drawNews(); break;
+    case SCREEN_NEWS_ITEM: drawNewsItem(); break;
     case SCREEN_LISTENING: drawListening(); break;
   }
   show(full);
@@ -638,6 +722,7 @@ void uiGo(Screen s) {
   if (s != screen) {
     deleteArmed = deleteAllArmed = exportArmed = resetArmed = installArmed = false; forgetArmed = -1; listeningDone = listeningFull = false; sayMsg = "";
     if (s == SCREEN_NOTES || s == SCREEN_ARCHIVE) page = 0;
+    if (s == SCREEN_NEWS) newsReload();
     if (s != SCREEN_WIFI) wifiMsg = "";
     if (screen == SCREEN_CHAT && s != SCREEN_LISTENING) chatClear();   // leaving the passing chat forgets it
   }
@@ -654,8 +739,12 @@ void uiOpenNote(const String &id, int focus) {
 String uiOpenNoteId() { return openId; }
 
 static Screen backFrom(Screen s) {   // a screen that can be gone back to (the export loop and a scan can't)
-  return s == SCREEN_EXPORT ? SCREEN_SETTINGS : s == SCREEN_WIFI_SCAN ? SCREEN_WIFI : s == SCREEN_NEWS ? SCREEN_MENU
-         : s == SCREEN_LISTENING || s == SCREEN_KEYBOARD || s == SCREEN_CHAT ? SCREEN_NOTES : s;
+  if (s == SCREEN_EXPORT) return SCREEN_SETTINGS;
+  if (s == SCREEN_WIFI_SCAN) return SCREEN_WIFI;
+  if (s == SCREEN_NEWS) return SCREEN_MENU;
+  if (s == SCREEN_NEWS_ITEM) return SCREEN_NEWS;
+  if (s == SCREEN_LISTENING || s == SCREEN_KEYBOARD || s == SCREEN_CHAT) return SCREEN_NOTES;
+  return s;
 }
 void uiOpenChat(Screen back) {
   if (back != SCREEN_CHAT) chatBack = backFrom(back);   // a new chat remembers where it came from
@@ -748,8 +837,14 @@ void uiTap(int x, int y) {
       }
       break;
     }
-    case SCREEN_NEWS:
-      if (leftIcon(x, y)) uiGo(SCREEN_MENU);
+    case SCREEN_NEWS: {
+      if (leftIcon(x, y)) { uiGo(SCREEN_MENU); break; }
+      int i = newsRowAt(y);
+      if (i >= 0) { newsOpen = i; uiGo(SCREEN_NEWS_ITEM); }
+      break;
+    }
+    case SCREEN_NEWS_ITEM:
+      if (leftIcon(x, y)) uiGo(SCREEN_NEWS);
       break;
     case SCREEN_NOTES: {
       if (leftIcon(x, y)) { uiLock(); break; }
@@ -906,13 +1001,14 @@ void uiSwipe(int x, int y, int dx, int dy) {
   if (across) return;
   int by = dy < 0 ? 1 : -1;   // up: forward
   if (screen == SCREEN_NOTE) { if (notePages > 1) uiMove(by); return; }
-  if (screen == SCREEN_NOTES || screen == SCREEN_ARCHIVE || screen == SCREEN_WIFI || screen == SCREEN_WIFI_SCAN || screen == SCREEN_CHAT) uiMove(by);
+  if (screen == SCREEN_NOTES || screen == SCREEN_ARCHIVE || screen == SCREEN_WIFI || screen == SCREEN_WIFI_SCAN || screen == SCREEN_CHAT || screen == SCREEN_NEWS) uiMove(by);
 }
 
 void uiOk() {
   switch (screen) {
     case SCREEN_LOCK: uiGo(lockFrom); break;
     case SCREEN_MENU: menuOpen(); break;
+    case SCREEN_NEWS_ITEM: uiGo(SCREEN_NEWS); break;
     case SCREEN_KEYBOARD: keyboardResult(KB_DONE); break;   // OK is Done
     case SCREEN_LISTENING: break;
     default: uiLock(); break;   // one click locks
@@ -932,6 +1028,7 @@ void uiMove(int by) {
     case SCREEN_WIFI_SCAN: pg = &scanPage; pages = netPages(seen.size()); break;
     case SCREEN_WIFI: pg = &wifiPage; pages = netPages(cfg::wifiNetworks().size()); break;
     case SCREEN_NOTES: case SCREEN_ARCHIVE: pg = &page; pages = listPages(screen == SCREEN_ARCHIVE); break;
+    case SCREEN_NEWS: pg = &newsPage; pages = newsPages; break;
     case SCREEN_MENU: {
       int s = constrain(menuSel + by, 0, 2);
       if (s != menuSel || hadMsg) { menuSel = s; uiRender(false); }
@@ -963,7 +1060,7 @@ void uiSaveForSleep() {
   rtcPage = page; rtcLockFrom = lockFrom;
 }
 bool uiRestoreAfterSleep() {
-  if (rtcScreen < 0 || rtcScreen > SCREEN_NEWS || rtcLockFrom < 0 || rtcLockFrom > SCREEN_NEWS) return false;   // nothing kept, or not a screen
+  if (rtcScreen < 0 || rtcScreen > SCREEN_NEWS_ITEM || rtcLockFrom < 0 || rtcLockFrom > SCREEN_NEWS_ITEM) return false;   // nothing kept, or not a screen
   rtcOpenId[sizeof rtcOpenId - 1] = 0;
   screen = backFrom((Screen)rtcScreen); openId = rtcOpenId; page = rtcPage; lockFrom = backFrom((Screen)rtcLockFrom);
   if (lockFrom == SCREEN_LOCK) lockFrom = SCREEN_NOTES;

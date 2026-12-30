@@ -73,6 +73,12 @@ void syncBegin() {
 
 void syncNow() { nextTry = 0; }
 
+bool syncServer(String &host, uint16_t &port, bool &secure, String &base) {
+  return parseUrl(cfg::str("sync.url"), host, port, secure, base);
+}
+
+String syncToken() { return cfg::str("sync.token"); }
+
 void syncTick() {
   if (!syncConfigured() || !netUp()) return;
   if (millis() < nextTry) return;
