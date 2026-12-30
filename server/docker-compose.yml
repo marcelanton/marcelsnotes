@@ -1,0 +1,13 @@
+services:
+  server:
+    build: .
+    image: marcelsnotes-server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    # Only the reverse proxy on the host talks to the container; not the open internet.
+    ports:
+      - "127.0.0.1:8000:8000"

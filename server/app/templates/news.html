@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}News{% endblock %}
+{% block body %}
+<div class="bar">
+  <h1>News feed</h1>
+  <a class="button primary" href="/admin/news/new">New item</a>
+</div>
+<p class="mute">The board fetches this feed when it wakes and the last fetch is over an hour old. Newest first.</p>
+
+{% if not news %}
+  <p class="empty">No news yet. Add one, or let the board show nothing.</p>
+{% else %}
+  <table class="list">
+    <thead>
+      <tr><th>Published</th><th>Title</th><th>Source</th><th class="right">Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for n in news %}
+      <tr>
+        <td class="nowrap">{{ n.published | ts }}</td>
+        <td class="text">
+          <strong>{{ n.title }}</strong>
+          {% if n.summary %}<div class="mute">{{ n.summary }}</div>{% endif %}
+          {% if n.url %}<div><a href="{{ n.url }}" rel="noreferrer noopener" target="_blank">{{ n.url }}</a></div>{% endif %}
+        </td>
+        <td class="nowrap">{{ n.source }}</td>
+        <td class="right nowrap">
+          <a class="button" href="/admin/news/{{ n.id }}/edit">Edit</a>
+          <form method="post" action="/admin/news/{{ n.id }}/delete" onsubmit="return confirm('Delete this news item?')"><button type="submit" class="danger">Delete</button></form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}

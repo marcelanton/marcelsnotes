@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Marcel's Notes{% endblock %} · Server</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/admin">Marcel's Notes <span class="mute">· Server</span></a>
+    <nav>
+      <a href="/admin" class="{{ 'on' if nav == 'notes' }}">Notes</a>
+      <a href="/admin/news" class="{{ 'on' if nav == 'news' }}">News</a>
+      <form method="post" action="/admin/logout"><button class="link" type="submit">Sign out</button></form>
+    </nav>
+  </header>
+  <main>
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

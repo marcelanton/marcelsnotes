@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `server/`: an optional self-hosted service (FastAPI + SQLite, Docker) for the notes
+  the board will push and the news feed it will fetch, with an admin page to read and
+  manage both. The board side is still to come.
 - A menu the lock screen opens (a tap): **Notes**, **News**, **Settings**, full-width
   rows. Up/Down move the ring, OK opens; News is a placeholder until the feed is added.
 - The note's recording is copied to the microSD card next to its text

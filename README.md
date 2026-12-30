@@ -54,6 +54,16 @@ A fuller guide in Portuguese: [docs/guia.md](docs/guia.md).
 - **What it costs.** You pay OpenRouter directly, at its prices. A short voice note is typically a fraction of a US cent; every note shows what it cost, and the totals are on the board and on the page.
 - **Where the notes live.** On the board only. `marcel.local` works only inside your network and behind the password you made. The only other calls the board makes: the time from an internet clock, ip-api.com once per network to find the time zone (it sees your address, nothing from the board), and GitHub for the latest release when you ask for an update.
 
+## Server (optional)
+
+`server/` is a small self-hosted service (Python, FastAPI, SQLite, Docker) for two
+things: the notes the board will push to it, and the news feed the board will fetch
+for its **News** screen. It has an admin page to read and manage both. The board side
+is still being built; the service itself is ready to run. See
+[server/README.md](server/README.md).
+
+It is entirely optional: without it, the board works exactly as described above.
+
 ## Build
 
 arduino-cli, ESP32 core 3.3.11, Adafruit GFX 1.12.6 and BusIO 1.17.4 (see `.github/workflows/build.yml`). Then:
@@ -76,6 +86,7 @@ Host tests (no board): `firmware/test/run.sh`.
 | `firmware/marcelsnotes/` | the sketch: `board`, `screen`, `touch`, `rtc` (hardware); `notes`, `capture`, `stt`, `chat`, `cost`, `net`, `web`, `export`, `ota` (features); `ui`, `keyboard` (screens) |
 | `firmware/build.sh`, `firmware/tools/` | build, flash, screenshots, serial driving |
 | `site/` | the QR reader page (`site/reader/`, with jsQR 1.4.0, Apache-2.0) and the Install page (esp-web-tools), deployed to GitHub Pages by the Install-page workflow after each release |
+| `server/` | the optional self-hosted service: notes push and the news feed (FastAPI + SQLite, Docker) |
 | `docs/` | the QR payload spec, the guide, the spike's record |
 
 MIT, see LICENSE.

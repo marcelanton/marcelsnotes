@@ -6,6 +6,11 @@ spike/sticky-stt/sdkconfig_*
 spike/sticky-stt/managed_components/
 spike/sticky-stt/dependencies.lock
 spike/sticky-stt/results/
+server/data/
+server/.env
+server/.venv/
+__pycache__/
+*.pyc
 .DS_Store
 Arduino/
 esp/

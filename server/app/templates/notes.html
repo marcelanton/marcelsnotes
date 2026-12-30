@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Notes{% endblock %}
+{% block body %}
+<div class="bar">
+  <form method="get" action="/admin" class="filters">
+    <input type="hidden" name="archived" value="{{ archived }}">
+    <input type="hidden" name="trash" value="{{ trash }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search notes…">
+    <button type="submit">Search</button>
+  </form>
+  <div class="tabs">
+    <a href="/admin" class="{{ 'on' if not archived and not trash }}">Active <span class="pill">{{ counts.active }}</span></a>
+    <a href="/admin?archived=1" class="{{ 'on' if archived and not trash }}">Archived <span class="pill">{{ counts.archived }}</span></a>
+    <a href="/admin?trash=1" class="{{ 'on' if trash }}">Trash <span class="pill">{{ counts.trash }}</span></a>
+  </div>
+</div>
+
+{% set here = '/admin?trash=1' if trash else ('/admin?archived=1' if archived else '/admin') %}
+{% if q %}{% set here = here + ('&' if '?' in here else '?') + 'q=' + q %}{% endif %}
+
+{% if not notes %}
+  <p class="empty">No notes here.</p>
+{% else %}
+  <table class="list">
+    <thead>
+      <tr><th>When</th><th>Note</th><th>Flags</th><th class="right">Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for n in notes %}
+      <tr>
+        <td class="nowrap">{{ (n.created or n.received_at) | ts }}</td>
+        <td class="text">{% if n.text %}{{ n.text }}{% else %}<span class="mute">(no text yet)</span>{% endif %}</td>
+        <td class="nowrap">
+          <code class="id">{{ n.id }}</code>
+          {% if n.pinned %}<span class="tag">pinned</span>{% endif %}
+          {% if n.archived %}<span class="tag">archived</span>{% endif %}
+          {% if n.deleted_at %}<span class="tag bad">trashed</span>{% endif %}
+        </td>
+        <td class="right nowrap">
+          {% if n.deleted_at %}
+            <form method="post" action="/admin/notes/{{ n.id }}/restore"><input type="hidden" name="next" value="{{ here }}"><button type="submit">Restore</button></form>
+            <form method="post" action="/admin/notes/{{ n.id }}/purge" onsubmit="return confirm('Delete this note for good?')"><input type="hidden" name="next" value="{{ here }}"><button type="submit" class="danger">Delete</button></form>
+          {% else %}
+            <form method="post" action="/admin/notes/{{ n.id }}/delete"><input type="hidden" name="next" value="{{ here }}"><button type="submit" class="danger">Trash</button></form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}
