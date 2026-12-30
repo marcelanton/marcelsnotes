@@ -28,10 +28,10 @@ void uiListeningFull();         // the recording reached its 30 s: the listening
 bool updateQueued();            // a check or install asked for, not started yet
 bool updateInstalling();        // the install is running on the loop (the screen cannot change)
 void updateRequest(bool install);
-// The geometry every screen shares: a 56 px top bar, 24 px side margins, buttons 52 px tall
+// The geometry every screen shares: a 72 px top bar, 24 px side margins, buttons 52 px tall
 // with 16 px between them, the footer row 24 px from the bottom.
 static const int KB_NOTE_MAX = 4000;   // characters a note takes from the keyboard and from marcel.local
-static const int UI_BAR = 56, UI_MARGIN = 24, UI_BTN = 52, UI_GAP = 16;
+static const int UI_BAR = 72, UI_MARGIN = 24, UI_BTN = 52, UI_GAP = 16;
 static const int UI_FOOT_Y = 800 - UI_MARGIN - UI_BTN;
 static const int UI_HALF = (480 - 2 * UI_MARGIN - UI_GAP) / 2;   // a half-width button
 void uiButton(int x, int y, int w, int h, const char *label, bool filled);   // the standard button, rounded

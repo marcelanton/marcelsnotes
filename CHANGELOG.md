@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stays responsive; a deleted note's recording moves to `/sd/Notes/deleted` too.
 
 ### Changed
+- The top bar (title and back arrow) is larger: a 72 px bar with an 18 pt title.
 - Idle at 80 MHz (240 MHz only for the display refresh and TLS); Wi-Fi modem sleep
   enabled; the lock screen redraws for a climate change only past 0.5 °C or 2 %; the
   microSD mirror rewrites only the notes that changed; `sleep.min` default is 1 minute.

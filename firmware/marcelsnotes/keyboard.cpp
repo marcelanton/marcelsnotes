@@ -179,7 +179,7 @@ static void keyboardDrawKeys(Keyboard &kb, int top) {
 
 // The screen: a centred title, the field down to the standard Cancel | Done row, then the keys.
 void keyboardDraw(Keyboard &kb) {
-  uiTitle(fitted(F_B12, kb.label, W - 160).c_str());
+  uiTitle(fitted(F_B18, kb.label, W - 96).c_str());
   int keysAt = H - keyboardHeight();
   kb.buttonsY = keysAt - UI_GAP - UI_BTN;   // the same gap above and below the buttons
   int fieldY = UI_BAR + 8, fieldBottom = kb.buttonsY - UI_GAP;

@@ -49,9 +49,9 @@ RTC_DATA_ATTR static int rtcPage, rtcLockFrom;
 
 // ---------------------------------------------------------------- icons, drawn in code
 
-static void iconBack(int x, int y) {        // an arrow pointing left
-  canvas->fillRect(x + 4, y + 11, 18, 3, INK);
-  for (int i = 0; i < 9; i++) { canvas->fillRect(x + 4 + i, y + 12 - i - 1, 3, 2, INK); canvas->fillRect(x + 4 + i, y + 12 + i, 3, 2, INK); }
+static void iconBack(int x, int y) {        // an arrow pointing left (22 x 24)
+  canvas->fillRect(x + 4, y + 10, 22, 4, INK);
+  for (int i = 0; i < 11; i++) { canvas->fillRect(x + 4 + i, y + 11 - i, 4, 3, INK); canvas->fillRect(x + 4 + i, y + 12 + i, 4, 3, INK); }
 }
 static void iconPin(int x, int y) {         // 16 x 16: a push pin
   canvas->fillRect(x + 4, y + 1, 8, 5, INK);
@@ -112,9 +112,9 @@ static String dayLabel(uint32_t t) {
   return String(monthLong(a.tm_mon)) + " " + a.tm_mday + (a.tm_year != b.tm_year ? String(", ") + (a.tm_year + 1900) : "");
 }
 
-void uiTitle(const char *title) { textCentre(W / 2, 38, F_B12, title); }
+void uiTitle(const char *title) { textCentre(W / 2, 48, F_B18, title); }
 static void topBar(const char *title, bool back) {
-  if (back) iconBack(20, 16);
+  if (back) iconBack(20, 24);
   uiTitle(title);
 }
 static const int FOOT_Y = UI_FOOT_Y;
@@ -171,7 +171,7 @@ static String previewOf(const Note &n) {
 // ---------------------------------------------------------------- the list (Notes and Archive)
 
 static void pageMark(int pg, int pages) {   // "k / n" at the top right of every list and long note
-  if (pages > 1) { String p = String(pg + 1) + " / " + pages; textRight(W - 24, 38, F_S9, p.c_str()); }
+  if (pages > 1) { String p = String(pg + 1) + " / " + pages; textRight(W - 24, 46, F_S9, p.c_str()); }
 }
 
 struct Row { int noteIndex; int y, h; String day; };  // noteIndex -1: a day header
